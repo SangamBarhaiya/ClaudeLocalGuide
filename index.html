@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ollama + Claude — Local AI Setup Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080b0f;
+    --surface: #0d1117;
+    --border: #1e2733;
+    --win: #0078d4;
+    --win-glow: rgba(0,120,212,0.15);
+    --mac: #a8ff78;
+    --mac-glow: rgba(168,255,120,0.12);
+    --text: #e0e8f0;
+    --muted: #5a7a9a;
+    --code-bg: #0a0e14;
+    --step-num: #2a3a4a;
+    --accent: #00d4ff;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .noise {
+    position: fixed;
+    inset: 0;
+    opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* Hero */
+  .hero {
+    text-align: center;
+    padding: 80px 0 60px;
+    position: relative;
+  }
+
+  .hero-badge {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid rgba(0,212,255,0.3);
+    padding: 6px 16px;
+    border-radius: 2px;
+    margin-bottom: 28px;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .hero h1 {
+    font-size: clamp(36px, 6vw, 72px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -2px;
+    margin-bottom: 20px;
+    animation: fadeDown 0.6s 0.1s ease both;
+  }
+
+  .hero h1 .hl-win { color: var(--win); }
+  .hero h1 .hl-mac { color: var(--mac); }
+
+  .hero p {
+    color: var(--muted);
+    font-size: 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 300;
+    animation: fadeDown 0.6s 0.2s ease both;
+  }
+
+  .hero-line {
+    width: 1px;
+    height: 60px;
+    background: linear-gradient(to bottom, var(--accent), transparent);
+    margin: 40px auto 0;
+    animation: fadeDown 0.6s 0.3s ease both;
+  }
+
+  /* OS Headers */
+  .os-header-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 8px;
+    padding: 0 0 0 0;
+    animation: fadeUp 0.6s 0.4s ease both;
+  }
+
+  .os-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 24px;
+    border-radius: 4px 4px 0 0;
+  }
+
+  .os-header.win {
+    background: var(--win-glow);
+    border: 1px solid rgba(0,120,212,0.4);
+    border-bottom: none;
+  }
+
+  .os-header.mac {
+    background: var(--mac-glow);
+    border: 1px solid rgba(168,255,120,0.4);
+    border-bottom: none;
+  }
+
+  .os-icon {
+    font-size: 22px;
+  }
+
+  .os-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  .os-header.win .os-title { color: var(--win); }
+  .os-header.mac .os-title { color: var(--mac); }
+
+  .os-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* Steps grid */
+  .steps-wrapper {
+    animation: fadeUp 0.6s 0.5s ease both;
+  }
+
+  .step-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 4px;
+  }
+
+  .step-row:last-child { margin-bottom: 0; }
+
+  .step-card {
+    padding: 28px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    position: relative;
+    transition: border-color 0.2s;
+  }
+
+  .step-card:hover { border-color: #2e3f52; }
+
+  .step-card.win-card {
+    border-left: 3px solid var(--win);
+  }
+
+  .step-card.mac-card {
+    border-left: 3px solid var(--mac);
+  }
+
+  .step-number {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--step-num);
+    font-weight: 600;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+  }
+
+  .step-card.win-card .step-number { color: rgba(0,120,212,0.4); }
+  .step-card.mac-card .step-number { color: rgba(168,255,120,0.35); }
+
+  .os-tag {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    padding: 3px 8px;
+    border-radius: 2px;
+  }
+
+  .win-card .os-tag {
+    color: var(--win);
+    background: rgba(0,120,212,0.08);
+    border: 1px solid rgba(0,120,212,0.25);
+  }
+
+  .mac-card .os-tag {
+    color: var(--mac);
+    background: rgba(168,255,120,0.07);
+    border: 1px solid rgba(168,255,120,0.2);
+  }
+
+  .step-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    letter-spacing: -0.3px;
+  }
+
+  .step-desc {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.7;
+    margin-bottom: 16px;
+  }
+
+  .step-desc strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  /* Code block */
+  .code-block {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 14px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .code-block::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+  }
+
+  .step-card.win-card .code-block::before { background: var(--win); opacity: 0.5; }
+  .step-card.mac-card .code-block::before { background: var(--mac); opacity: 0.4; }
+
+  .code-block code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: #a0c8e8;
+    display: block;
+    white-space: pre;
+    line-height: 1.8;
+  }
+
+  .code-block .prompt {
+    color: var(--muted);
+    user-select: none;
+  }
+
+  .copy-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    padding: 4px 10px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+    letter-spacing: 1px;
+  }
+
+  .copy-btn:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .copy-btn.copied {
+    color: var(--mac);
+    border-color: var(--mac);
+  }
+
+  /* Section divider */
+  .section-divider {
+    text-align: center;
+    padding: 50px 0 30px;
+    animation: fadeUp 0.6s 0.6s ease both;
+  }
+
+  .section-divider .label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .section-divider .label::before,
+  .section-divider .label::after {
+    content: '';
+    width: 60px;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Note cards */
+  .note-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 18px 22px;
+    margin-top: 24px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.7;
+    animation: fadeUp 0.6s 0.7s ease both;
+  }
+
+  .note-card .note-icon {
+    color: var(--accent);
+    font-weight: 700;
+    margin-right: 8px;
+  }
+
+  .note-card strong { color: var(--text); }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    padding: 60px 0 40px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--step-num);
+    letter-spacing: 1px;
+    animation: fadeUp 0.6s 0.8s ease both;
+  }
+
+  /* Animations */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Mobile */
+  @media (max-width: 768px) {
+    .os-header-row, .step-row { grid-template-columns: 1fr; }
+    .os-header.win { border-radius: 4px 4px 0 0; border-bottom: none; }
+    .os-header.mac { border-radius: 4px 4px 0 0; border-bottom: none; margin-top: 16px; }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="noise"></div>
+
+<div class="container">
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-badge">// Local AI Setup Guide</div>
+    <h1>
+      Run <span class="hl-win">Ollama</span> +<br>
+      <span class="hl-mac">Claude Code</span> Locally
+    </h1>
+    <p>Step-by-step · Windows &amp; macOS · No cloud required</p>
+    <div class="hero-line"></div>
+  </div>
+
+  <!-- PHASE 1: Ollama -->
+  <div class="section-divider">
+    <div class="label">Phase 01 — Install Ollama</div>
+  </div>
+
+  <div class="os-header-row">
+    <div class="os-header win">
+      <div class="os-icon">⊞</div>
+      <div>
+        <div class="os-title">WINDOWS</div>
+        <div class="os-sub">Windows 10 / 11 · PowerShell / CMD</div>
+      </div>
+    </div>
+    <div class="os-header mac">
+      <div class="os-icon">⌘</div>
+      <div>
+        <div class="os-title">macOS</div>
+        <div class="os-sub">macOS 12+ · Terminal / Homebrew</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="steps-wrapper">
+
+    <!-- Step 1 -->
+    <div class="step-row">
+      <div class="step-card win-card"><span class="os-tag">⊞ WINDOWS</span>
+        <div class="step-number">STEP 01</div>
+        <div class="step-title">Download Ollama Installer</div>
+        <div class="step-desc">Go to <strong>ollama.com/download</strong> and click <strong>Download for Windows</strong>. Run the <strong>.exe</strong> installer and click through — it installs like any normal app.</div>
+        <div class="code-block">
+          <code><span class="prompt"># Or install via winget</span>
+winget install Ollama.Ollama</code>
+          <button class="copy-btn" onclick="copyCode(this, 'winget install Ollama.Ollama')">COPY</button>
+        </div>
+      </div>
+      <div class="step-card mac-card"><span class="os-tag">⌘ MAC</span>
+        <div class="step-number">STEP 01</div>
+        <div class="step-title">Download Ollama</div>
+        <div class="step-desc">Go to <strong>ollama.com/download</strong> and click <strong>Download for macOS</strong>. Open the <strong>.dmg</strong>, drag Ollama to Applications. Or use Homebrew below.</div>
+        <div class="code-block">
+          <code><span class="prompt"># Install via Homebrew</span>
+brew install ollama</code>
+          <button class="copy-btn" onclick="copyCode(this, 'brew install ollama')">COPY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="step-row">
+      <div class="step-card win-card"><span class="os-tag">⊞ WINDOWS</span>
+        <div class="step-number">STEP 02</div>
+        <div class="step-title">Verify Installation</div>
+        <div class="step-desc">Open <strong>PowerShell</strong> or <strong>CMD</strong> and run the command below. You should see a version number printed. If you do, Ollama is installed correctly.</div>
+        <div class="code-block">
+          <code>ollama --version</code>
+          <button class="copy-btn" onclick="copyCode(this, 'ollama --version')">COPY</button>
+        </div>
+      </div>
+      <div class="step-card mac-card"><span class="os-tag">⌘ MAC</span>
+        <div class="step-number">STEP 02</div>
+        <div class="step-title">Verify Installation</div>
+        <div class="step-desc">Open <strong>Terminal</strong> and run the command below. A version number means it's installed. If using the .dmg, Ollama runs as a menubar app — check the top-right.</div>
+        <div class="code-block">
+          <code>ollama --version</code>
+          <button class="copy-btn" onclick="copyCode(this, 'ollama --version')">COPY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="step-row">
+      <div class="step-card win-card"><span class="os-tag">⊞ WINDOWS</span>
+        <div class="step-number">STEP 03</div>
+        <div class="step-title">Pull a Model</div>
+        <div class="step-desc">Download <strong>qwen2.5-coder:7b</strong> — best model for coding at 8GB VRAM. Takes a few minutes (~4.5GB download). Wait for it to complete before moving on.</div>
+        <div class="code-block">
+          <code>ollama pull qwen2.5-coder:7b</code>
+          <button class="copy-btn" onclick="copyCode(this, 'ollama pull qwen2.5-coder:7b')">COPY</button>
+        </div>
+      </div>
+      <div class="step-card mac-card"><span class="os-tag">⌘ MAC</span>
+        <div class="step-number">STEP 03</div>
+        <div class="step-title">Pull a Model</div>
+        <div class="step-desc">Download <strong>qwen2.5-coder:7b</strong> — best for coding tasks. On Apple Silicon (M1/M2/M3), Ollama uses the Neural Engine for fast inference. ~4.5GB download.</div>
+        <div class="code-block">
+          <code>ollama pull qwen2.5-coder:7b</code>
+          <button class="copy-btn" onclick="copyCode(this, 'ollama pull qwen2.5-coder:7b')">COPY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 4 -->
+    <div class="step-row">
+      <div class="step-card win-card"><span class="os-tag">⊞ WINDOWS</span>
+        <div class="step-number">STEP 04</div>
+        <div class="step-title">Run &amp; Test the Model</div>
+        <div class="step-desc">Start the model. You'll get a <strong>&gt;&gt;&gt;</strong> prompt. Type a test message to confirm everything works. Type <strong>/bye</strong> to exit.</div>
+        <div class="code-block">
+          <code>ollama run qwen2.5-coder:7b
+
+<span class="prompt">>>> Write a Python hello world</span></code>
+          <button class="copy-btn" onclick="copyCode(this, 'ollama run qwen2.5-coder:7b')">COPY</button>
+        </div>
+      </div>
+      <div class="step-card mac-card"><span class="os-tag">⌘ MAC</span>
+        <div class="step-number">STEP 04</div>
+        <div class="step-title">Run &amp; Test the Model</div>
+        <div class="step-desc">Start the model. You'll get a <strong>&gt;&gt;&gt;</strong> prompt. Type a test message to confirm everything works. Type <strong>/bye</strong> to exit.</div>
+        <div class="code-block">
+          <code>ollama run qwen2.5-coder:7b
+
+<span class="prompt">>>> Write a Python hello world</span></code>
+          <button class="copy-btn" onclick="copyCode(this, 'ollama run qwen2.5-coder:7b')">COPY</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- PHASE 2: Node.js -->
+  <div class="section-divider">
+    <div class="label">Phase 02 — Install Node.js</div>
+  </div>
+
+  <div class="os-header-row">
+    <div class="os-header win">
+      <div class="os-icon">⊞</div>
+      <div>
+        <div class="os-title">WINDOWS</div>
+        <div class="os-sub">Required for Claude Code</div>
+      </div>
+    </div>
+    <div class="os-header mac">
+      <div class="os-icon">⌘</div>
+      <div>
+        <div class="os-title">macOS</div>
+        <div class="os-sub">Required for Claude Code</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="steps-wrapper">
+
+    <div class="step-row">
+      <div class="step-card win-card"><span class="os-tag">⊞ WINDOWS</span>
+        <div class="step-number">STEP 05</div>
+        <div class="step-title">Install Node.js (LTS)</div>
+        <div class="step-desc">Go to <strong>nodejs.org</strong> and download the <strong>LTS</strong> version for Windows. Run the installer. Or use winget below. After install, restart your terminal.</div>
+        <div class="code-block">
+          <code>winget install OpenJS.NodeJS.LTS
+
+<span class="prompt"># Verify install</span>
+node --version</code>
+          <button class="copy-btn" onclick="copyCode(this, 'winget install OpenJS.NodeJS.LTS')">COPY</button>
+        </div>
+      </div>
+      <div class="step-card mac-card"><span class="os-tag">⌘ MAC</span>
+        <div class="step-number">STEP 05</div>
+        <div class="step-title">Install Node.js (LTS)</div>
+        <div class="step-desc">Install via Homebrew (recommended) or download the <strong>.pkg</strong> from <strong>nodejs.org</strong>. After install, restart Terminal and verify with node --version.</div>
+        <div class="code-block">
+          <code>brew install node
+
+<span class="prompt"># Verify install</span>
+node --version</code>
+          <button class="copy-btn" onclick="copyCode(this, 'brew install node')">COPY</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- PHASE 3: Claude Code -->
+  <div class="section-divider">
+    <div class="label">Phase 03 — Install Claude Code</div>
+  </div>
+
+  <div class="os-header-row">
+    <div class="os-header win">
+      <div class="os-icon">⊞</div>
+      <div>
+        <div class="os-title">WINDOWS</div>
+        <div class="os-sub">Claude Code CLI via npm</div>
+      </div>
+    </div>
+    <div class="os-header mac">
+      <div class="os-icon">⌘</div>
+      <div>
+        <div class="os-title">macOS</div>
+        <div class="os-sub">Claude Code CLI via npm</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="steps-wrapper">
+
+    <div class="step-row">
+      <div class="step-card win-card"><span class="os-tag">⊞ WINDOWS</span>
+        <div class="step-number">STEP 06</div>
+        <div class="step-title">Install Claude Code</div>
+        <div class="step-desc">Install Claude Code globally using npm. Run PowerShell <strong>as Administrator</strong> for this step. Verify the install prints a version number.</div>
+        <div class="code-block">
+          <code>npm install -g @anthropic-ai/claude-code
+
+<span class="prompt"># Verify</span>
+claude --version</code>
+          <button class="copy-btn" onclick="copyCode(this, 'npm install -g @anthropic-ai/claude-code')">COPY</button>
+        </div>
+      </div>
+      <div class="step-card mac-card"><span class="os-tag">⌘ MAC</span>
+        <div class="step-number">STEP 06</div>
+        <div class="step-title">Install Claude Code</div>
+        <div class="step-desc">Install Claude Code globally via npm. You may need to prefix with <strong>sudo</strong> if you get permission errors. Verify the install prints a version number.</div>
+        <div class="code-block">
+          <code>npm install -g @anthropic-ai/claude-code
+
+<span class="prompt"># Verify</span>
+claude --version</code>
+          <button class="copy-btn" onclick="copyCode(this, 'npm install -g @anthropic-ai/claude-code')">COPY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 7 - Connect -->
+    <div class="step-row">
+      <div class="step-card win-card"><span class="os-tag">⊞ WINDOWS</span>
+        <div class="step-number">STEP 07</div>
+        <div class="step-title">Connect Claude Code to Ollama</div>
+        <div class="step-desc">Make sure Ollama is running first. Then launch Claude Code pointed at your local Ollama model. It will open an interactive session in your terminal.</div>
+        <div class="code-block">
+          <code><span class="prompt"># Make sure Ollama is running</span>
+ollama serve
+
+<span class="prompt"># In a new terminal window</span>
+claude --model ollama/qwen2.5-coder:7b</code>
+          <button class="copy-btn" onclick="copyCode(this, 'claude --model ollama/qwen2.5-coder:7b')">COPY</button>
+        </div>
+      </div>
+      <div class="step-card mac-card"><span class="os-tag">⌘ MAC</span>
+        <div class="step-number">STEP 07</div>
+        <div class="step-title">Connect Claude Code to Ollama</div>
+        <div class="step-desc">Ollama runs automatically as a menubar app on Mac. Just launch Claude Code pointed at your Ollama model. It will open an interactive session in Terminal.</div>
+        <div class="code-block">
+          <code><span class="prompt"># Ollama should already be running</span>
+<span class="prompt"># Just launch Claude Code directly</span>
+claude --model ollama/qwen2.5-coder:7b</code>
+          <button class="copy-btn" onclick="copyCode(this, 'claude --model ollama/qwen2.5-coder:7b')">COPY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 8 - VS Code -->
+    <div class="step-row">
+      <div class="step-card win-card"><span class="os-tag">⊞ WINDOWS</span>
+        <div class="step-number">STEP 08</div>
+        <div class="step-title">Use Inside VS Code</div>
+        <div class="step-desc">Open your project in VS Code. Use the <strong>integrated terminal</strong> (Ctrl + `) and run the command. Claude Code can now read, edit, and create files in your project directly.</div>
+        <div class="code-block">
+          <code><span class="prompt"># Open VS Code terminal (Ctrl + `)</span>
+cd your-project-folder
+claude --model ollama/qwen2.5-coder:7b</code>
+          <button class="copy-btn" onclick="copyCode(this, 'claude --model ollama/qwen2.5-coder:7b')">COPY</button>
+        </div>
+      </div>
+      <div class="step-card mac-card"><span class="os-tag">⌘ MAC</span>
+        <div class="step-number">STEP 08</div>
+        <div class="step-title">Use Inside VS Code</div>
+        <div class="step-desc">Open your project in VS Code. Use the <strong>integrated terminal</strong> (Ctrl + `) and run the command. Claude Code can now read, edit, and create files in your project directly.</div>
+        <div class="code-block">
+          <code><span class="prompt"># Open VS Code terminal (Ctrl + `)</span>
+cd your-project-folder
+claude --model ollama/qwen2.5-coder:7b</code>
+          <button class="copy-btn" onclick="copyCode(this, 'claude --model ollama/qwen2.5-coder:7b')">COPY</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Notes -->
+  <div class="note-card">
+    <span class="note-icon">ℹ</span>
+    <strong>Tip — Useful Commands Once Running:</strong><br><br>
+    <code style="color:#6a9fb5">ollama list</code> &nbsp;→ see all downloaded models &nbsp;|&nbsp;
+    <code style="color:#6a9fb5">ollama ps</code> &nbsp;→ see running models &nbsp;|&nbsp;
+    <code style="color:#6a9fb5">ollama rm modelname</code> &nbsp;→ delete a model &nbsp;|&nbsp;
+    <code style="color:#6a9fb5">/bye</code> &nbsp;→ exit Ollama chat &nbsp;|&nbsp;
+    <code style="color:#6a9fb5">Ctrl+C</code> &nbsp;→ stop Claude Code session
+  </div>
+
+  <div class="note-card" style="border-left-color: var(--win); margin-top: 12px;">
+    <span class="note-icon" style="color: var(--win)">⚠</span>
+    <strong>Windows Only:</strong> If you get a script execution error when running npm packages, open PowerShell as Administrator and run:
+    <br><br>
+    <code style="color:#6a9fb5">Set-ExecutionPolicy RemoteSigned -Scope CurrentUser</code>
+    <br><br>
+    Then retry the Claude Code install.
+  </div>
+
+  <div class="footer">
+    Built for LagOrc · Ollama + Claude Code Setup Guide · 2025
+  </div>
+
+</div>
+
+<script>
+  function copyCode(btn, text) {
+    navigator.clipboard.writeText(text).then(() => {
+      const orig = btn.textContent;
+      btn.textContent = 'DONE ✓';
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.textContent = orig;
+        btn.classList.remove('copied');
+      }, 1500);
+    });
+  }
+</script>
+</body>
+</html>
